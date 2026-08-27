@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="Contador de cartas de Dragon Ball">
+<link rel="manifest" href="manifest.json">
+<title>Dragon Ball Cards</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#111827,#1f2937);color:#fff;min-height:100vh}
+header{padding:24px 16px;text-align:center}h1{margin:0 0 6px;font-size:32px}.sub{color:#cbd5e1}
+main{width:min(1000px,94%);margin:auto;padding-bottom:35px}.summary,.expansion{background:#ffffff10;border:1px solid #ffffff18;border-radius:18px;padding:16px;margin-bottom:14px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}.num{font-size:27px;font-weight:700;display:block}
+.progress{height:12px;background:#374151;border-radius:99px;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:linear-gradient(90deg,#f59e0b,#ef4444);transition:.2s}
+.expansion{cursor:pointer}.expansion h2{margin:0 0 5px;font-size:20px}.muted{color:#cbd5e1;font-size:14px}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer}.primary{background:#f59e0b;color:#111827}.danger{background:#dc2626;color:#fff}.secondary{background:#374151;color:#fff}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.back{margin-bottom:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}.card{min-height:78px;border-radius:12px;background:#374151;border:2px solid #4b5563;display:flex;flex-direction:column;justify-content:center;align-items:center;cursor:pointer}.card.owned{background:#166534;border-color:#4ade80}.card strong{font-size:21px}.card small{margin-top:3px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #64748b;background:#111827;color:#fff;font-size:16px;margin:5px 0 10px}
+dialog{border:0;border-radius:18px;background:#1f2937;color:#fff;width:min(420px,92%);padding:20px}dialog::backdrop{background:#000b}.dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+@media(max-width:600px){.summary{grid-template-columns:1fr}.cards{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>🐉 Dragon Ball Cards</h1><div class="sub">Contador de colección</div></header>
+<main id="app"></main>
+
+<dialog id="newDialog">
+<h2>Nueva expansión</h2>
+<label>Nombre</label><input id="name" placeholder="Ej.: 7ª expansión">
+<label>Primera carta</label><input id="start" type="number" placeholder="816">
+<label>Última carta</label><input id="end" type="number" placeholder="950">
+<div id="err" class="muted"></div>
+<div class="dialog-actions"><button class="secondary" onclick="newDialog.close()">Cancelar</button><button class="primary" onclick="addExpansion()">Agregar</button></div>
+</dialog>
+
+<script>
+const initial=[
+{id:1,name:"1ª Expansión",start:1,end:176,owned:[]},
+{id:2,name:"2ª Expansión",start:130,end:265,owned:[]},
+{id:3,name:"3ª Expansión",start:266,end:401,owned:[]},
+{id:4,name:"4ª Expansión",start:402,end:543,owned:[]},
+{id:5,name:"5ª Expansión",start:544,end:679,owned:[]},
+{id:6,name:"6ª Expansión",start:680,end:815,owned:[]}
+];
+let data=JSON.parse(localStorage.getItem("dbCardsData")||"null")||initial;
+let selected=null,filter="all";
+function save(){localStorage.setItem("dbCardsData",JSON.stringify(data))}
+function total(){return data.reduce((a,e)=>a+e.end-e.start+1,0)}
+function ownedTotal(){return data.reduce((a,e)=>a+e.owned.length,0)}
+function home(){
+selected=null;
+let t=total(),o=ownedTotal(),p=t?o/t*100:0;
+app.innerHTML=`<section class="summary"><div><span class="num">${o}</span>Cartas que tenés</div><div><span class="num">${t-o}</span>Cartas que faltan</div><div><span class="num">${p.toFixed(1)}%</span>Completado</div></section>
+<div class="progress"><div class="bar" style="width:${p}%"></div></div>
+<div class="actions"><button class="primary" onclick="newDialog.showModal()">＋ Nueva expansión</button></div>
+${data.map((e,i)=>{let n=e.end-e.start+1,q=e.owned.length/n*100;return `<section class="expansion" onclick="openExpansion(${i})"><h2>${e.name}</h2><div class="muted">Cartas ${e.start}–${e.end} · ${e.owned.length}/${n} · ${q.toFixed(1)}%</div><div class="progress"><div class="bar" style="width:${q}%"></div></div></section>`}).join("")}`;
+}
+function openExpansion(i){selected=i;filter="all";renderExpansion()}
+function renderExpansion(){
+let e=data[selected],nums=[...Array(e.end-e.start+1)].map((_,i)=>e.start+i);
+if(filter==="owned")nums=nums.filter(n=>e.owned.includes(n));
+if(filter==="missing")nums=nums.filter(n=>!e.owned.includes(n));
+let n=e.end-e.start+1,p=e.owned.length/n*100;
+app.innerHTML=`<button class="secondary back" onclick="home()">← Volver</button><section class="summary"><div><span class="num">${e.owned.length}</span>Tenés</div><div><span class="num">${n-e.owned.length}</span>Faltan</div><div><span class="num">${p.toFixed(1)}%</span>Completado</div></section>
+<div class="actions">${["all","owned","missing"].map(f=>`<button class="${filter===f?"primary":"secondary"}" onclick="setFilter('${f}')">${f==="all"?"Todas":f==="owned"?"Las que tengo":"Las que me faltan"}</button>`).join("")}<button class="danger" onclick="resetExpansion()">Reiniciar</button></div>
+<div class="cards">${nums.map(x=>`<div class="card ${e.owned.includes(x)?"owned":""}" onclick="toggle(${x})"><strong>${x}</strong><small>${e.owned.includes(x)?"✓ La tengo":"Falta"}</small></div>`).join("")}</div>`;
+}
+function setFilter(f){filter=f;renderExpansion()}
+function toggle(n){let e=data[selected],i=e.owned.indexOf(n);i>=0?e.owned.splice(i,1):e.owned.push(n);e.owned.sort((a,b)=>a-b);save();renderExpansion()}
+function resetExpansion(){if(confirm("¿Borrar las cartas marcadas de esta expansión?")){data[selected].owned=[];save();renderExpansion()}}
+function addExpansion(){
+let name=document.getElementById("name").value.trim(),s=+document.getElementById("start").value,en=+document.getElementById("end").value;
+if(!name||!Number.isInteger(s)||!Number.isInteger(en)||en<s){err.textContent="Completá correctamente los datos.";return}
+data.push({id:Date.now(),name,start:s,end:en,owned:[]});save();newDialog.close();document.getElementById("name").value="";document.getElementById("start").value="";document.getElementById("end").value="";home();
+}
+home();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body></html>
